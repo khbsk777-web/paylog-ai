@@ -3,9 +3,9 @@
 //  - 未登録の人：設定画面からここに来て登録（QRコードの代わりに設定キーを表示）
 
 import * as Clipboard from 'expo-clipboard';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { TextInput } from 'react-native';
+import { Platform, Text, TextInput } from 'react-native';
 import { Button, Card, Screen, T } from '@/components/ui';
 import { useData } from '@/lib/DataContext';
 import { supabase } from '@/lib/supabase';
@@ -16,6 +16,8 @@ export default function Mfa() {
   const { refreshAuth, needsMfa } = useData();
   const [factorId, setFactorId] = useState<string | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
+  const [uri, setUri] = useState<string | null>(null);
+  const { next } = useLocalSearchParams<{ next?: string }>();
   const [code, setCode] = useState('');
   const [msg, setMsg] = useState('');
 
@@ -31,6 +33,7 @@ export default function Mfa() {
       if (error) return setMsg(error.message);
       setFactorId(en.id);
       setSecret(en.totp.secret);
+      setUri(en.totp.uri);
     })();
   }, []);
 
@@ -42,7 +45,8 @@ export default function Mfa() {
     const { error: e2 } = await supabase.auth.mfa.verify({ factorId, challengeId: ch.id, code: code.trim() });
     if (e2) return setMsg('コードが違うか、時間切れです。もう一度入力してください。');
     await refreshAuth();
-    router.replace('/');
+    // 設定の途中から来た場合は、元の画面に戻る（アプリ内のパスだけ許可）
+    router.replace(next && /^\/[a-z-]+$/.test(next) ? (next as never) : '/');
   }
 
   return (
@@ -51,14 +55,30 @@ export default function Mfa() {
         {secret ? (
           <>
             <T weight="600">① 認証アプリに登録</T>
-            <T size={13} color={t.sub} style={{ marginTop: 6 }}>
-              Google認証システムなどの認証アプリで「セットアップキーを入力」を選び、下のキーを貼り付けてください。
+            {Platform.OS === 'web' && uri && (
+              <>
+                <T size={13} color={t.sub} style={{ marginTop: 6, lineHeight: 20 }}>
+                  iPhoneなら下のボタンを押すだけで、iPhoneの「パスワード」アプリ（またはGoogle認証システム）に登録できます。
+                </T>
+                <Text
+                  accessibilityRole="link"
+                  // @ts-expect-error react-native-web のみ
+                  href={uri}
+                  style={{ marginTop: 10, paddingVertical: 13, borderRadius: 14, backgroundColor: t.text, color: t.bg, textAlign: 'center', fontWeight: '700', fontSize: 15 }}
+                >
+                  認証アプリに追加する
+                </Text>
+              </>
+            )}
+            <T size={13} color={t.sub} style={{ marginTop: 10 }}>
+              うまく開かないときは、認証アプリで「セットアップキーを入力」を選び、下のキーを貼り付けてください。
             </T>
             <T size={15} weight="700" style={{ marginTop: 12, letterSpacing: 1 }}>
               {secret}
             </T>
             <Button kind="ghost" title="キーをコピー" onPress={() => Clipboard.setStringAsync(secret)} />
             <T weight="600" style={{ marginTop: 18 }}>② アプリに出た6桁を入力</T>
+            <T size={12} color={t.sub} style={{ marginTop: 4 }}>iPhoneでは、入力欄を押すとキーボードの上に6桁が出ることがあります。</T>
           </>
         ) : (
           <T weight="600">{needsMfa ? '認証アプリに表示されている6桁のコードを入力してください。' : '読み込み中…'}</T>
@@ -67,6 +87,8 @@ export default function Mfa() {
           value={code}
           onChangeText={setCode}
           keyboardType="number-pad"
+          textContentType="oneTimeCode"
+          autoComplete="one-time-code"
           maxLength={6}
           placeholder="123456"
           placeholderTextColor={t.faint}
