@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 import { Button, Card, Screen, T } from '@/components/ui';
 import { useData } from '@/lib/DataContext';
-import { supabase } from '@/lib/supabase';
+import { supabase, webAppUrl } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 
 const LOCK_KEY = 'paylog.loginLock';
@@ -56,7 +56,7 @@ export default function Login() {
     setBusy(true);
     try {
       if (mode === 'signup') {
-        const { error } = await supabase.auth.signUp({ email, password });
+        const { error } = await supabase.auth.signUp({ email, password, options: { emailRedirectTo: webAppUrl() } });
         if (error) throw error;
         setMsg('確認メールを送りました。メールのリンクを開いてから、ログインしてください。');
         setMode('signin');

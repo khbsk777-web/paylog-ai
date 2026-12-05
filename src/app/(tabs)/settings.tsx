@@ -195,7 +195,7 @@ export default function Settings() {
       <Card>
         <Row label="プライバシーポリシー ›" onPress={() => router.push('/privacy')} />
       </Card>
-      <T size={11} color={t.faint} style={{ textAlign: 'center' }}>PAYLOG AI v0.6.0</T>
+      <T size={11} color={t.faint} style={{ textAlign: 'center' }}>PAYLOG AI v0.6.1</T>
     </Screen>
   );
 }

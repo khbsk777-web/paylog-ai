@@ -18,7 +18,8 @@ export const supabase: SupabaseClient | null = isCloudEnabled
         storage: Platform.OS === 'web' ? undefined : AsyncStorage,
         autoRefreshToken: true,
         persistSession: true,
-        detectSessionInUrl: false,
+        // Web：確認メールのリンクから戻ったとき、URLのログイン情報を読み取ってそのままログインする
+        detectSessionInUrl: Platform.OS === 'web',
       },
     })
   : null;
@@ -29,4 +30,11 @@ if (supabase && Platform.OS !== 'web') {
     if (state === 'active') supabase.auth.startAutoRefresh();
     else supabase.auth.stopAutoRefresh();
   });
+}
+
+/** Web版のトップページのURL（例：https://khbsk777-web.github.io/paylog-ai/）。確認メールの戻り先に使う */
+export function webAppUrl(): string | undefined {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return undefined;
+  const path = window.location.pathname.replace(/\/(login|mfa)\/?$/, '/').replace(/\/?$/, '/');
+  return window.location.origin + path;
 }

@@ -15,9 +15,12 @@
     "expo-env.d.ts"
   ],
   "exclude": [
+    "dist-functions",
+    "dist-pages",
+    "dist-trial",
     "node_modules",
-    "workers",
     "supabase/functions",
-    "tests"
+    "tests",
+    "workers"
   ]
 }
