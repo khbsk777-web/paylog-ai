@@ -1,0 +1,10 @@
+name = "paylog-rakuten-mail"
+main = "src/index.ts"
+compatibility_date = "2026-11-01"
+
+[vars]
+# SupabaseのURL（公開情報なのでここでOK）
+SUPABASE_URL = "https://dnakqokmicreqwgfabmo.supabase.co"
+
+# 管理キーはコードに書かず、次のコマンドで登録する：
+#   npx wrangler secret put SUPABASE_SERVICE_ROLE_KEY

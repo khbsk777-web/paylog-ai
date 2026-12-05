@@ -1,0 +1,47 @@
+# GitHubに送るたびに、自動でテスト・型チェック・ビルド確認をする
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - name: Web / iOS / Android のJSが組み立てられるか確認
+        run: |
+          npx expo export --platform web --output-dir /tmp/out-web
+          npx expo export --platform ios --output-dir /tmp/out-ios
+          npx expo export --platform android --output-dir /tmp/out-android
+      - name: メール受信Workerの型チェック
+        working-directory: workers/rakuten-mail
+        run: npm ci && npm run typecheck
+
+  android-native:
+    # Androidの「通知読み取り」ネイティブ部分（Kotlin）がビルドできるか確認
+    runs-on: ubuntu-latest
+    needs: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npx expo prebuild --platform android --no-install
+      - name: デバッグ用APKをビルド
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon

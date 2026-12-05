@@ -1,0 +1,27 @@
+# Supabase CLI 用の設定（ローカル開発・db push で使用）
+project_id = "paylog-ai"
+
+[auth]
+site_url = "paylog://"
+additional_redirect_urls = ["paylog://", "http://localhost:8081"]
+# パスワードは10文字以上
+minimum_password_length = 10
+
+[auth.email]
+enabled = true
+# メール認証を必須にする
+enable_confirmations = true
+
+[auth.mfa]
+max_enrolled_factors = 10
+
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+[auth.rate_limit]
+# ログイン・新規登録の試行回数制限（5分あたり／IPごと）
+sign_in_sign_ups = 30
+
+[functions.ai-insights]
+verify_jwt = true
