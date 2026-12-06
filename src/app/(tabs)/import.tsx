@@ -14,7 +14,7 @@ import { notificationPermissionGranted, notificationsSupported, openNotification
 import { isCloudEnabled } from '@/lib/supabase';
 import * as Clipboard from 'expo-clipboard';
 import { confirm } from '@/lib/confirm';
-import { RELAY_SUBJECT } from '@/lib/core/notification';
+import { RELAY_SUBJECT, RELAY_SUBJECT_RAKUTEN } from '@/lib/core/notification';
 import { APPS, openApp, type AppKey } from '@/lib/openApp';
 import { makeSampleDrafts } from '@/lib/sample';
 import { useTheme } from '@/lib/theme';
@@ -30,6 +30,8 @@ export default function Import() {
   const [gmailOn, setGmailOn] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [showRakutenGuide, setShowRakutenGuide] = useState(false);
+  const [copiedRakuten, setCopiedRakuten] = useState(false);
   const [openNote, setOpenNote] = useState('');
   const tryOpen = (key: AppKey) =>
     openApp(key).then((ok) => setOpenNote(ok ? '' : 'うまく開けませんでした。ホーム画面からアプリを開いてください。'));
@@ -215,6 +217,46 @@ export default function Import() {
               <T size={11} color={t.faint} style={{ marginTop: 8, lineHeight: 16 }}>
                 ※ iOS 27 の「通知」オートメーションを使います。画面の言葉はiOSのバージョンで少し違うことがあります。{'\n'}
                 ※ 安全のため、自分から自分へ送ったメールだけを受け付けます。
+              </T>
+            </View>
+          )}
+        </Card>
+      )}
+
+      {(mode === 'claude' || mode === 'cloud') && (
+        <Card>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <ServiceBadge service="rakuten" />
+            <T weight="600" style={{ flex: 1 }}>iPhone：楽天ペイも支払いのたびに記録（iOS 27以上）</T>
+          </View>
+          <T size={13} color={t.sub} style={{ marginTop: 10, lineHeight: 20 }}>
+            楽天ペイのメールが届かないときも、楽天ペイアプリの通知から記録できます。PayPayと同じ作り方で、オートメーションをもう1つ作ります。
+          </T>
+          <Button kind="ghost" title={showRakutenGuide ? '設定方法を閉じる' : '設定方法を見る（3分）'} onPress={() => setShowRakutenGuide(!showRakutenGuide)} />
+          {showRakutenGuide && (
+            <View style={{ marginTop: 6 }}>
+              {[
+                '楽天ペイアプリの通知をオンにします（iPhoneの設定 → 通知 → 楽天ペイ）。',
+                '「ショートカット」→［オートメーション］→［＋］→「通知」→ App で「楽天ペイ」を選びます。フィルタは付けなくてOKです（支払い以外の通知は、PAYLOG AIが自動で無視します）。',
+                'アクション「メールを送信」を追加。宛先・送信元は自分のGmail、件名は下のボタンでコピーした文字、本文は通知の［本文］。「作成シートを表示」はオフ。',
+                '「実行前に確認」をオフにして保存します。',
+              ].map((step, i) => (
+                <View key={i} style={{ flexDirection: 'row', marginTop: 10 }}>
+                  <T weight="700" color={t.gold} style={{ width: 22 }}>{i + 1}</T>
+                  <T size={13} style={{ flex: 1, lineHeight: 20 }}>{step}</T>
+                </View>
+              ))}
+              <View style={{ marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: t.surface }}>
+                <T size={12} color={t.sub}>件名（この文字ちょうど）</T>
+                <T weight="700" style={{ marginTop: 4 }} selectable>{RELAY_SUBJECT_RAKUTEN}</T>
+              </View>
+              <Button
+                kind="ghost"
+                title={copiedRakuten ? 'コピーしました ✓' : '件名をコピー'}
+                onPress={() => Clipboard.setStringAsync(RELAY_SUBJECT_RAKUTEN).then(() => setCopiedRakuten(true)).catch(() => {})}
+              />
+              <T size={11} color={t.faint} style={{ marginTop: 6, lineHeight: 16 }}>
+                ※ 通知からの記録は「仮登録」です。あとで楽天ペイのメールが届いた支払いは、同じ支払いとして1件にまとめます。
               </T>
             </View>
           )}

@@ -13,7 +13,7 @@ export function buildGasScript(token: string, supabaseUrl: string): string {
 const PAYLOG_TOKEN = '${token}'; // 他の人に見せないでください（漏れたらアプリで再発行）
 const PAYLOG_URL = '${url}';
 // 探すメールの条件は PAYLOG AI のサーバーから受け取る（つながらないときは下の条件）
-const QUERY = '(from:no-reply@pay.rakuten.co.jp OR from:order@mail.checkout.rakuten.co.jp OR subject:"PAYLOG PayPay通知")';
+const QUERY = '(from:no-reply@pay.rakuten.co.jp OR from:order@mail.checkout.rakuten.co.jp OR subject:"PAYLOG PayPay通知" OR subject:"PAYLOG 楽天ペイ通知")';
 
 function getQuery() {
   try {

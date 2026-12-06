@@ -48,6 +48,25 @@ Deno.serve(async (req) => {
     .select('id, service, direction, external_id');
   if (error) return json(500, { error: 'insert_failed' });
 
+  // 二重計上の防止：通知からの仮登録（pending）と、メールの正式な記録（confirmed）が同じ支払いなら、仮登録を消す
+  //（同じサービス・同じ金額・前後15分以内を同じ支払いとみなす。アプリ側の reconcile と同じ考え方）
+  const WINDOW = 15 * 60 * 1000;
+  const around = (iso: string) => [new Date(Date.parse(iso) - WINDOW).toISOString(), new Date(Date.parse(iso) + WINDOW).toISOString()];
+  for (const r of rows) {
+    if (r.direction !== 'payment') continue;
+    const [from, to] = around(r.occurred_at);
+    if (r.status === 'confirmed') {
+      await db.from('transactions').delete()
+        .eq('user_id', userId).eq('service', r.service).eq('status', 'pending').eq('direction', 'payment')
+        .eq('amount', r.amount).gte('occurred_at', from).lte('occurred_at', to);
+    } else if (r.status === 'pending') {
+      const { data: hit } = await db.from('transactions').select('id').eq('user_id', userId).eq('service', r.service)
+        .eq('status', 'confirmed').eq('direction', 'payment').eq('amount', r.amount)
+        .gte('occurred_at', from).lte('occurred_at', to).limit(1);
+      if (hit?.length) await db.from('transactions').delete().eq('user_id', userId).eq('dedupe_key', r.dedupe_key);
+    }
+  }
+
   // 楽天ペイの取消：元の支払いが無いものは集計から外して「要確認」に（マイナス合計を防ぐ）
   const refunds = (ins ?? []).filter((t) => t.service === 'rakuten' && t.direction === 'refund' && t.external_id);
   if (refunds.length) {

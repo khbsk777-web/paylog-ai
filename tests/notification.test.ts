@@ -97,3 +97,12 @@ describe('iPhoneの通知中継メール', () => {
     expect(parsePaymentNotification(ad)).toBeNull();
   });
 });
+
+import { RELAY_SUBJECT_RAKUTEN } from '../src/lib/core/notification';
+describe('楽天ペイの通知中継', () => {
+  it('件名で楽天ペイと判定し、¥表記の金額も読む', () => {
+    const raw = parseRelayMail(RELAY_SUBJECT_RAKUTEN, 'タイトル: 楽天ペイ\n本文: セブン-イレブン 福岡長丘1丁目で¥572のお支払いが完了しました', '2026-12-05T03:00:00Z', 'k1')!;
+    expect(raw.service).toBe('rakuten');
+    expect(parsePaymentNotification(raw)).toMatchObject({ service: 'rakuten', amount: 572, status: 'pending', merchant: '福岡長丘1丁目' });
+  });
+});

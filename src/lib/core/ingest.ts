@@ -1,9 +1,9 @@
 // Google の自動スクリプト（Apps Script）から届いたメールを、取引データに変える（サーバー・アプリ共通）
 // ・楽天ペイ：送信元が @pay.rakuten.co.jp のもの。なりすまし判定（DKIM）が pass でなければ「要確認」
-// ・PayPay（iPhoneの通知中継）：件名が RELAY_SUBJECT で、送信元＝宛先（自分から自分）のものだけ
+// ・PayPay／楽天ペイ（iPhoneの通知中継）：件名が「PAYLOG PayPay通知」「PAYLOG 楽天ペイ通知」で、送信元＝宛先（自分から自分）のものだけ
 import { categorizeByRules } from './categories';
 import { makeDedupeKey, normalizeMerchant } from './dedupe';
-import { parsePaymentNotification, parseRelayMail, RELAY_SUBJECT } from './notification';
+import { parsePaymentNotification, parseRelayMail, relayService } from './notification';
 import { isRakutenOnlineMail, parseRakutenMail, parseRakutenOnlineMail } from './rakutenMail';
 import type { TxDraft } from './types';
 
@@ -34,7 +34,7 @@ export interface IngestRow {
 
 /** Googleスクリプトが探すメールの条件（サーバーから配るので、送信元が増えてもスクリプトの貼り直しは不要） */
 export const INGEST_QUERY =
-  '(from:no-reply@pay.rakuten.co.jp OR from:order@mail.checkout.rakuten.co.jp OR subject:"PAYLOG PayPay通知")';
+  '(from:no-reply@pay.rakuten.co.jp OR from:order@mail.checkout.rakuten.co.jp OR subject:"PAYLOG PayPay通知" OR subject:"PAYLOG 楽天ペイ通知")';
 
 export const INGEST_LIMITS = { maxMails: 50, maxBody: 20000 } as const;
 
@@ -43,7 +43,7 @@ const addr = (v: string) => v.toLowerCase().replace(/^.*</, '').replace(/>.*$/, 
 export function mailToDraft(m: IngestMail): TxDraft | null {
   const from = addr(m.from);
   const body = String(m.body ?? '').slice(0, INGEST_LIMITS.maxBody);
-  if (m.subject.includes(RELAY_SUBJECT)) {
+  if (relayService(m.subject)) {
     if (!from || !(m.to ?? []).map(addr).includes(from)) return null; // 自分宛て以外は受け付けない
     const raw = parseRelayMail(m.subject, body, m.date, m.id);
     return raw ? parsePaymentNotification(raw) : null;

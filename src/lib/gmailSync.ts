@@ -6,7 +6,7 @@
 // 本文は読み取ったらすぐ捨て、保存しない。
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { parsePaymentNotification, parseRelayMail, RELAY_SUBJECT } from './core/notification';
+import { parsePaymentNotification, parseRelayMail, RELAY_SUBJECT, RELAY_SUBJECT_RAKUTEN, relayService } from './core/notification';
 import { isRakutenOnlineMail, parseRakutenMail, parseRakutenOnlineMail, RAKUTEN_ONLINE_SENDER } from './core/rakutenMail';
 import type { Transaction, TxDraft } from './core/types';
 import { aiCategorize } from './ai';
@@ -62,7 +62,7 @@ export function buildQuery(since: Date): string {
 
 /** Gmail の検索条件：iPhoneのショートカットが自分宛てに送った PayPay 通知の中継メール */
 export function buildRelayQuery(since: Date): string {
-  return `subject:"${RELAY_SUBJECT}" after:${afterDate(since)}`;
+  return `(subject:"${RELAY_SUBJECT}" OR subject:"${RELAY_SUBJECT_RAKUTEN}") after:${afterDate(since)}`;
 }
 
 const addr = (v: unknown) => String(v ?? '').toLowerCase().replace(/^.*</, '').replace(/>.*$/, '').trim();
@@ -102,7 +102,7 @@ export function pickRelayMessages(payload: any): MailRef[] {
     for (const m of Array.isArray(th?.messages) ? th.messages : []) {
       const id = typeof m?.id === 'string' ? m.id : '';
       const subject = typeof m?.subject === 'string' ? m.subject : '';
-      if (id && subject.includes(RELAY_SUBJECT)) out.push({ id, subject, sender: String(m?.sender ?? '') });
+      if (id && relayService(subject)) out.push({ id, subject, sender: String(m?.sender ?? '') });
     }
   }
   return out;
@@ -213,7 +213,7 @@ export interface SyncSummary {
  * firstDays：初回（まだ一度も取り込んでいない時）に何日前までさかのぼるか
  */
 /** Gmailの読み方の版（2：スレッドを開いて全部のメールを読む／3：オンライン決済のメールも読む） */
-export const SCAN_VERSION = 3; // 3：楽天ペイ（オンライン決済）にも対応
+export const SCAN_VERSION = 4; // 3：楽天ペイ（オンライン決済）／4：楽天ペイの通知中継
 
 export async function runGmailSync(
   store: ArtifactStore,

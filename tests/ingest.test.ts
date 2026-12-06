@@ -43,3 +43,10 @@ describe('オンライン決済メール（Googleスクリプト経由）', () =
     expect(rows[0]).toMatchObject({ service: 'rakuten', amount: 470, merchant: 'hottomotto', category_id: 'cafe', needs_review: false, external_id: 'online:ch_6GY16XR0XCK' });
   });
 });
+
+describe('楽天ペイの通知中継（Googleスクリプト経由）', () => {
+  it('自分宛ての「PAYLOG 楽天ペイ通知」を楽天ペイの仮登録にする', () => {
+    const { rows } = mailsToRows([{ id: 'k', subject: 'PAYLOG 楽天ペイ通知', from: 'me@x.com', to: ['me@x.com'], date: '2026-12-05T03:00:00Z', body: 'ささぐり薬局で1,440円のお支払いが完了しました' }]);
+    expect(rows[0]).toMatchObject({ service: 'rakuten', amount: 1440, status: 'pending' });
+  });
+});

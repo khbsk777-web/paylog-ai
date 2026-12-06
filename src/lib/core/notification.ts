@@ -26,6 +26,7 @@ const NOT_SPENDING = /チャージ|受け取|受取|送られ|入金|獲得|付�
 const MERCHANT_PATTERNS: RegExp[] = [
   /(?:支払い先|お支払い先|ご利用店舗|利用店舗|店舗|加盟店)\s*[:：]\s*([^\n]+)/,
   /([^\s、。「」]{1,40}?)\s*で\s*[0-9０-９,，]+\s*円/,
+  /([^\s、。「」]{1,40}?)\s*で\s*[¥￥]\s*[0-9０-９,，]+/,
   /([^\s、。「」]{1,40}?)\s*に\s*[0-9０-９,，]+\s*円/,
   /([^\s、。「」]{1,40}?)\s*(?:での|で)(?:お)?(?:支払い|決済)/,
 ];
@@ -37,7 +38,8 @@ export function parsePaymentNotification(n: RawNotification): TxDraft | null {
   const isRefund = REFUND_WORDS.test(body);
   if (!isRefund && (!PAYMENT_WORDS.test(body) || NOT_SPENDING.test(body))) return null;
 
-  const amount = parseYen(body.match(/([0-9][0-9,]*)\s*円/)?.[1]);
+  // 「398円」「¥398」どちらの書き方でも読む
+  const amount = parseYen(body.match(/([0-9][0-9,]*)\s*円/)?.[1] ?? body.match(/¥\s*([0-9][0-9,]*)/)?.[1]);
   if (!amount || amount <= 0) return null;
 
   let merchant = '';
@@ -66,9 +68,18 @@ export function parsePaymentNotification(n: RawNotification): TxDraft | null {
 // 件名に RELAY_SUBJECT を含み、本文に「タイトル: …」「本文: …」（ラベルが無くても可）
 
 export const RELAY_SUBJECT = 'PAYLOG PayPay通知';
+export const RELAY_SUBJECT_RAKUTEN = 'PAYLOG 楽天ペイ通知';
+
+/** 中継メールの件名から、どのサービスの通知かを判定（どちらでもなければ null） */
+export function relayService(subject: string): 'paypay' | 'rakuten' | null {
+  if (subject.includes(RELAY_SUBJECT)) return 'paypay';
+  if (subject.includes(RELAY_SUBJECT_RAKUTEN)) return 'rakuten';
+  return null;
+}
 
 export function parseRelayMail(subject: string, body: string, dateIso: string, id: string): RawNotification | null {
-  if (!subject.includes(RELAY_SUBJECT)) return null;
+  const service = relayService(subject);
+  if (!service) return null;
   const text = body.replace(/\r/g, '').trim();
   const pick = (label: RegExp) => text.match(label)?.[1]?.trim() ?? '';
   const title = pick(/^(?:タイトル|title)\s*[:：]\s*(.*)$/im);
@@ -77,8 +88,8 @@ export function parseRelayMail(subject: string, body: string, dateIso: string, i
   if (!Number.isFinite(posted)) return null;
   return {
     id,
-    service: 'paypay',
-    title: title || 'PayPay',
+    service,
+    title: title || (service === 'paypay' ? 'PayPay' : '楽天ペイ'),
     text: main || text.replace(/^PAYLOG\s*$/im, '').trim(),
     postedAt: posted,
   };
