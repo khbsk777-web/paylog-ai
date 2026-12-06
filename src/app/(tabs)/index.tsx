@@ -33,6 +33,8 @@ export default function Home() {
     const all = byService(txs);
     const counted = (sv: Service) => inMonth(txs, ym).filter((x) => x.service === sv && x.direction === 'payment' && x.status !== 'cancelled').length;
     const months = txs.map((x) => monthKey(x.occurredAt)).sort();
+    const lastUse = (sv: Service) =>
+      txs.filter((x) => x.service === sv && x.direction === 'payment' && x.status !== 'cancelled').reduce((a, x) => (x.occurredAt > a ? x.occurredAt : a), '');
     return {
       cmp,
       forecast: forecastMonthEnd(txs, ym, now),
@@ -42,6 +44,7 @@ export default function Home() {
       allTotal: (all.paypay ?? 0) + (all.rakuten ?? 0),
       firstMonth: months[0],
       counts: { paypay: counted('paypay'), rakuten: counted('rakuten') } as Record<Service, number>,
+      last: { paypay: lastUse('paypay'), rakuten: lastUse('rakuten') } as Record<Service, string>,
       waste: detectWaste(txs, ym, (id) => categoryById(id).name)[0],
       review: txs.filter((x) => x.needsReview && x.status !== 'cancelled').length,
       monthTxs: inMonth(txs, ym),
@@ -122,6 +125,11 @@ export default function Home() {
             </View>
             <T size={11} color={t.faint} style={{ marginTop: 8 }}>{Number(m)}月の合計（{s.counts[sv]}件）</T>
             <T size={22} weight="700" style={{ marginTop: 2 }}>{yen(s.services[sv] ?? 0)}</T>
+            {!s.counts[sv] && !!s.last[sv] && (
+              <T size={11} color={t.sub} style={{ marginTop: 2 }}>
+                この月の利用なし（最後：{Number(s.last[sv].slice(5, 7))}月{Number(s.last[sv].slice(8, 10))}日）
+              </T>
+            )}
             <View style={{ marginTop: 8, gap: 2 }}>
               <T size={11} color={t.sub}>直近3か月　{yen(s.recent[sv] ?? 0)}</T>
               <T size={11} color={t.sub}>これまで　{yen(s.all[sv] ?? 0)}</T>

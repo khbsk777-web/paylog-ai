@@ -1,5 +1,5 @@
 import type { Session } from '@supabase/supabase-js';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { notificationsSupported, syncNotifications } from './notificationSync';
 import { normalizeMerchant } from './core/dedupe';
@@ -131,6 +131,20 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     const sub = AppState.addEventListener('change', (s) => s === 'active' && run());
     return () => sub.remove();
   }, [signedIn, store, reload]);
+
+  // アカウント版：アプリに戻ってきたとき、最新のデータを読み直す（Googleスクリプトが10分ごとに登録するため）。
+  // 通信を減らすため、前回から1分以上たったときだけ。
+  const lastReload = useRef(Date.now());
+  useEffect(() => {
+    if (!signedIn || mode !== 'cloud') return;
+    const sub = AppState.addEventListener('change', (st) => {
+      if (st === 'active' && Date.now() - lastReload.current > 60_000) {
+        lastReload.current = Date.now();
+        reload();
+      }
+    });
+    return () => sub.remove();
+  }, [signedIn, mode, reload]);
 
   const setCategory = useCallback(
     async (tx: Transaction, categoryId: string, learn: boolean) => {
