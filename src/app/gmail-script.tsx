@@ -13,6 +13,8 @@ import { supabase } from '@/lib/supabase';
 import { useTheme } from '@/lib/theme';
 
 const SCRIPT_NEW = 'https://script.google.com/home/projects/create';
+/** この日時より前に作ったスクリプトは、楽天ペイ（オンライン決済）のメールを探さない古い版 */
+const SCRIPT_UPDATED_AT = '2026-12-06T03:30:00Z';
 const fmt = (s?: string | null) => (s ? new Date(s).toLocaleString('ja-JP', { timeZone: 'Asia/Tokyo' }) : '—');
 type Info = { created_at: string; last_used_at: string | null } | null;
 
@@ -117,6 +119,14 @@ export default function GmailScript() {
             10分ごとに、Gmailに届いた楽天ペイのメールとPayPay通知メールを自動で登録しています。{'\n'}最後に受け取った時刻：{fmt(info?.last_used_at)}
           </T>
         </Card>
+        {info && info.created_at < SCRIPT_UPDATED_AT && (
+          <Card style={{ borderColor: t.gold }}>
+            <T weight="700">スクリプトの更新をお願いします</T>
+            <T size={13} color={t.sub} style={{ marginTop: 6, lineHeight: 20 }}>
+              楽天ペイ（オンライン決済）の支払いも取り込めるようになりました。下の「スクリプトを作り直す」を押し、Googleのスクリプトを貼り替えて「start」を実行してください（1回だけ）。
+            </T>
+          </Card>
+        )}
         <Card>
           <Button kind="ghost" title="スクリプトを作り直す" onPress={remake} />
           <Button kind="ghost" title="自動取り込みを止める" onPress={revoke} />

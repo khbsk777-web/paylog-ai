@@ -1,7 +1,7 @@
 // Googleの自動スクリプトから支払いメールを受け取り、取引として登録する
 // 認証：ヘッダー x-paylog-token（合言葉）→ ハッシュで照合（ingest_auth）。ログイン不要の代わりに合言葉で守る
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { INGEST_LIMITS, mailsToRows, type IngestMail } from '../../../src/lib/core/ingest.ts';
+import { INGEST_LIMITS, INGEST_QUERY, mailsToRows, type IngestMail } from '../../../src/lib/core/ingest.ts';
 
 const ORPHAN_REFUND_MEMO = '元の支払いが見つからないため、集計に含めていません'; // アプリ側（importer.ts）と同じ文
 const json = (status: number, body: unknown) =>
@@ -13,6 +13,8 @@ const sha256 = async (s: string) =>
     .join('');
 
 Deno.serve(async (req) => {
+  // スクリプトが探すメールの条件を配る（送信元が増えても、スクリプトの貼り直しが要らないように）
+  if (req.method === 'GET') return json(200, { query: INGEST_QUERY });
   if (req.method !== 'POST') return json(405, { error: 'method' });
   const token = req.headers.get('x-paylog-token') ?? '';
   if (!/^plg_[0-9a-f]{64}$/.test(token)) return json(401, { error: 'token' });

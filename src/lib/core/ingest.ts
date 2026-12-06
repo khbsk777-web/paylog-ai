@@ -4,7 +4,7 @@
 import { categorizeByRules } from './categories';
 import { makeDedupeKey, normalizeMerchant } from './dedupe';
 import { parsePaymentNotification, parseRelayMail, RELAY_SUBJECT } from './notification';
-import { parseRakutenMail } from './rakutenMail';
+import { isRakutenOnlineMail, parseRakutenMail, parseRakutenOnlineMail } from './rakutenMail';
 import type { TxDraft } from './types';
 
 export interface IngestMail {
@@ -32,6 +32,10 @@ export interface IngestRow {
   needs_review: boolean;
 }
 
+/** Googleスクリプトが探すメールの条件（サーバーから配るので、送信元が増えてもスクリプトの貼り直しは不要） */
+export const INGEST_QUERY =
+  '(from:no-reply@pay.rakuten.co.jp OR from:order@mail.checkout.rakuten.co.jp OR subject:"PAYLOG PayPay通知")';
+
 export const INGEST_LIMITS = { maxMails: 50, maxBody: 20000 } as const;
 
 const addr = (v: string) => v.toLowerCase().replace(/^.*</, '').replace(/>.*$/, '').trim();
@@ -43,6 +47,11 @@ export function mailToDraft(m: IngestMail): TxDraft | null {
     if (!from || !(m.to ?? []).map(addr).includes(from)) return null; // 自分宛て以外は受け付けない
     const raw = parseRelayMail(m.subject, body, m.date, m.id);
     return raw ? parsePaymentNotification(raw) : null;
+  }
+  if (isRakutenOnlineMail(m.subject, from)) {
+    // 楽天ペイ（オンライン決済）の注文受付メール
+    const { draft } = parseRakutenOnlineMail(m.subject, body);
+    return draft ? { ...draft, needsReview: draft.needsReview || m.dkim !== 'pass' } : null;
   }
   if (from.endsWith('@pay.rakuten.co.jp')) {
     const { draft } = parseRakutenMail(m.subject, body);

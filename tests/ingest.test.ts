@@ -34,3 +34,12 @@ describe('Googleスクリプトの本文', () => {
     expect(() => new Function(s)).not.toThrow();
   });
 });
+
+import { readFileSync } from 'node:fs';
+describe('オンライン決済メール（Googleスクリプト経由）', () => {
+  it('注文受付メールを楽天ペイとして登録する', () => {
+    const body = readFileSync(new URL('./fixtures/rakuten-online.html', import.meta.url), 'utf8');
+    const { rows } = mailsToRows([{ id: 'o1', subject: '楽天ペイ 注文受付（自動配信メール）', from: '楽天ペイ <order@mail.checkout.rakuten.co.jp>', to: ['me@x.com'], date: '2026-12-05T02:55:32Z', body, dkim: 'pass' }]);
+    expect(rows[0]).toMatchObject({ service: 'rakuten', amount: 470, merchant: 'hottomotto', category_id: 'cafe', needs_review: false, external_id: 'online:ch_6GY16XR0XCK' });
+  });
+});

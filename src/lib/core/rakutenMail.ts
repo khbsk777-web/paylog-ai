@@ -8,7 +8,7 @@ import { parseJstDate, parseYen } from './csv';
 import type { TxDraft } from './types';
 
 /** 楽天ペイの正規の送信元として受け付けるドメイン（実物のメールで要確認） */
-export const RAKUTEN_SENDER_DOMAINS = ['rakuten.co.jp', 'mail.rakuten.co.jp', 'pay.rakuten.co.jp', 'rakuten-pay.jp'];
+export const RAKUTEN_SENDER_DOMAINS = ['rakuten.co.jp', 'mail.rakuten.co.jp', 'pay.rakuten.co.jp', 'mail.checkout.rakuten.co.jp', 'rakuten-pay.jp'];
 
 export function isTrustedRakutenSender(fromAddress: string): boolean {
   const domain = fromAddress.toLowerCase().split('@')[1]?.replace(/>$/, '').trim() ?? '';
@@ -94,6 +94,45 @@ export function parseRakutenMail(subject: string, body: string): RakutenParseRes
       source: 'email',
       externalId: slip,
       needsReview: merchant === '不明' || !slip,
+    },
+  };
+}
+
+// ---- 楽天ペイ（オンライン決済）：「楽天ペイ 注文受付（自動配信メール）」order@mail.checkout.rakuten.co.jp ----
+// 本文はHTMLのみ。ご注文番号・ご注文日・ご注文金額（ポイント利用前の金額）・ご利用サイトを読む
+
+export const RAKUTEN_ONLINE_SENDER = 'order@mail.checkout.rakuten.co.jp';
+
+export function isRakutenOnlineMail(subject: string, from: string): boolean {
+  return from.toLowerCase().includes('@mail.checkout.rakuten.co.jp') && /注文受付|キャンセル|取消|取り消/.test(subject);
+}
+
+export function parseRakutenOnlineMail(subject: string, body: string): RakutenParseResult {
+  const text = htmlToText(body.replace(/<head[\s\S]*?<\/head>/i, '').replace(/<!--[\s\S]*?-->/g, ''));
+  const lines = text
+    .split(/\r?\n/)
+    .map((l) => l.replace(/^[\s　：:]+/, '').replace(/[\s　]+$/, ''))
+    .filter((l) => l !== '' && !/^[：:]+$/.test(l));
+  const isCancel = /キャンセル|取消|取り消/.test(subject);
+  const occurredAt = parseJstDate(findValue(lines, ['ご注文日', 'ご利用日']));
+  const amountRaw = findValue(lines, ['ご注文金額', 'お支払い金額']);
+  const amount = parseYen(amountRaw?.match(/[\d,，０-９]+\s*円?/)?.[0]);
+  if (!occurredAt) return { reason: '日時が読み取れません' };
+  if (!amount || amount <= 0) return { reason: '金額が読み取れません' };
+  const site = findValue(lines, ['ご利用サイト']) ?? text.match(/提携サイト「([^」]+)」/)?.[1];
+  const merchant = (site ?? '不明').normalize('NFKC').replace(/^[：:\s]+|[：:\s]+$/g, '').slice(0, 80) || '不明';
+  const order = findValue(lines, ['ご注文番号'])?.match(/[A-Za-z0-9_\-]+/)?.[0];
+  return {
+    draft: {
+      service: 'rakuten',
+      occurredAt,
+      merchant,
+      amount,
+      direction: isCancel ? 'refund' : 'payment',
+      status: 'confirmed',
+      source: 'email',
+      externalId: order ? `online:${order}` : undefined,
+      needsReview: merchant === '不明' || !order,
     },
   };
 }

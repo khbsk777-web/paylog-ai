@@ -40,7 +40,7 @@ function fakeMcp(opts: { pageSize?: number; fail?: string } = {}) {
 
 describe('Gmail 自動取り込み', () => {
   it('検索条件：楽天ペイの送信元・前日以降（日本時間）', () => {
-    expect(buildQuery(new Date('2026-12-05T00:30:00+09:00'))).toBe('from:no-reply@pay.rakuten.co.jp after:2026/12/04');
+    expect(buildQuery(new Date('2026-12-05T00:30:00+09:00'))).toBe('(from:no-reply@pay.rakuten.co.jp OR from:order@mail.checkout.rakuten.co.jp) after:2026/12/04');
   });
 
   it('楽天ペイの支払い・取消メールだけを選ぶ（キャンペーン・なりすましは除外）', () => {

@@ -7,7 +7,7 @@
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { parsePaymentNotification, parseRelayMail, RELAY_SUBJECT } from './core/notification';
-import { parseRakutenMail } from './core/rakutenMail';
+import { isRakutenOnlineMail, parseRakutenMail, parseRakutenOnlineMail, RAKUTEN_ONLINE_SENDER } from './core/rakutenMail';
 import type { Transaction, TxDraft } from './core/types';
 import { aiCategorize } from './ai';
 import type { ArtifactStore } from './artifactStore';
@@ -57,7 +57,7 @@ const afterDate = (since: Date) => {
 
 /** Gmail の検索条件：楽天ペイのメール（日付は前日から：日付の境目でメールを取りこぼさないため） */
 export function buildQuery(since: Date): string {
-  return `from:${SENDER} after:${afterDate(since)}`;
+  return `(from:${SENDER} OR from:${RAKUTEN_ONLINE_SENDER}) after:${afterDate(since)}`;
 }
 
 /** Gmail の検索条件：iPhoneのショートカットが自分宛てに送った PayPay 通知の中継メール */
@@ -88,7 +88,8 @@ export function pickMessages(payload: any): MailRef[] {
       const id = typeof m?.id === 'string' ? m.id : '';
       const subject = typeof m?.subject === 'string' ? m.subject : '';
       const sender = typeof m?.sender === 'string' ? m.sender.toLowerCase() : '';
-      if (id && sender.endsWith('@pay.rakuten.co.jp') && SUBJECT_OK.test(subject)) out.push({ id, subject, sender });
+      const ok = (sender.endsWith('@pay.rakuten.co.jp') && SUBJECT_OK.test(subject)) || isRakutenOnlineMail(subject, sender);
+      if (id && ok) out.push({ id, subject, sender });
     }
   }
   return out;
@@ -182,6 +183,11 @@ export async function fetchRakutenFromGmail(
           : null;
         const draft = raw ? parsePaymentNotification(raw) : null;
         if (draft) drafts.push(draft);
+      } else if (isRakutenOnlineMail(String(msg?.subject ?? ref.subject), sender)) {
+        // 楽天ペイ（オンライン決済）
+        const { draft } = parseRakutenOnlineMail(String(msg?.subject ?? ref.subject), String(msg?.plaintextBody ?? ''));
+        if (draft) drafts.push(draft);
+        else unreadable++;
       } else if (sender.endsWith('@pay.rakuten.co.jp')) {
         const { draft } = parseRakutenMail(String(msg?.subject ?? ref.subject), String(msg?.plaintextBody ?? ''));
         if (draft) drafts.push({ ...draft, memo: undefined });
@@ -206,8 +212,8 @@ export interface SyncSummary {
  * 取り込みを1回実行する。
  * firstDays：初回（まだ一度も取り込んでいない時）に何日前までさかのぼるか
  */
-/** Gmailの読み方の版（2：スレッドを開いて全部のメールを読む） */
-export const SCAN_VERSION = 2;
+/** Gmailの読み方の版（2：スレッドを開いて全部のメールを読む／3：オンライン決済のメールも読む） */
+export const SCAN_VERSION = 3; // 3：楽天ペイ（オンライン決済）にも対応
 
 export async function runGmailSync(
   store: ArtifactStore,

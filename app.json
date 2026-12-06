@@ -2,7 +2,7 @@
   "expo": {
     "name": "PAYLOG AI",
     "slug": "paylog-ai",
-    "version": "0.6.4",
+    "version": "0.7.0",
     "scheme": "paylog",
     "orientation": "portrait",
     "icon": "./assets/icon.png",

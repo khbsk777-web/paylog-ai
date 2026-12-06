@@ -12,7 +12,19 @@ export function buildGasScript(token: string, supabaseUrl: string): string {
 // 止めたいとき：「stop」を選んで［実行］。
 const PAYLOG_TOKEN = '${token}'; // 他の人に見せないでください（漏れたらアプリで再発行）
 const PAYLOG_URL = '${url}';
-const QUERY = '(from:no-reply@pay.rakuten.co.jp OR subject:"PAYLOG PayPay通知")';
+// 探すメールの条件は PAYLOG AI のサーバーから受け取る（つながらないときは下の条件）
+const QUERY = '(from:no-reply@pay.rakuten.co.jp OR from:order@mail.checkout.rakuten.co.jp OR subject:"PAYLOG PayPay通知")';
+
+function getQuery() {
+  try {
+    var r = UrlFetchApp.fetch(PAYLOG_URL, { method: 'get', muteHttpExceptions: true });
+    if (r.getResponseCode() === 200) {
+      var q = JSON.parse(r.getContentText()).query;
+      if (q) return q;
+    }
+  } catch (e) {}
+  return QUERY;
+}
 
 function start() {
   stop();
@@ -29,7 +41,7 @@ function sync(first) {
   var sent = JSON.parse(props.getProperty('sent') || '[]');
   var seen = {};
   sent.forEach(function (id) { seen[id] = true; });
-  var threads = GmailApp.search(QUERY + (first === true ? ' newer_than:90d' : ' newer_than:3d'), 0, first === true ? 200 : 50);
+  var threads = GmailApp.search(getQuery() + (first === true ? ' newer_than:90d' : ' newer_than:3d'), 0, first === true ? 200 : 50);
   var mails = [];
   threads.forEach(function (th) {
     th.getMessages().forEach(function (m) {
