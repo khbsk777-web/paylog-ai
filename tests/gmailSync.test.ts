@@ -98,3 +98,25 @@ describe('iPhoneからのPayPay通知中継メール', () => {
     expect(isSelfSent({ sender: 'a@x.com', toRecipients: ['me@example.com'] })).toBe(false);
   });
 });
+
+describe('スレッドにまとまったメール', () => {
+  it('検索結果に載らない古いメールも、スレッドを開いて取り込む', async () => {
+    const body = (shop: string, slip: string, h: string) =>
+      `楽天ペイアプリご利用内容\n▼ご利用日時\n2026/09/17(木) ${h}\n▼ご利用店舗\n${shop}\n▼決済総額\n¥100\n▼伝票番号\n${slip}\n▼お取引内容\n決済`;
+    const m1 = { id: 'a1', subject: '楽天ペイお支払い完了のお知らせ【楽天ペイアプリ】', sender: 'no-reply@pay.rakuten.co.jp', plaintextBody: body('古い店', 'OLD0000001-260917115600-000-0001', '11:56') };
+    const m2 = { id: 'a2', subject: m1.subject, sender: m1.sender, plaintextBody: body('新しい店', 'NEW0000001-260917125800-000-0002', '12:58') };
+    const calls: string[] = [];
+    const mcp = {
+      async callTool(_s: string, tool: string, input: any) {
+        calls.push(tool);
+        if (tool === 'search_threads')
+          return { payload: { threads: input.query.includes('PAYLOG') ? [] : [{ id: 't1', messages: [{ id: 'a2', subject: m2.subject, sender: m2.sender }] }] } };
+        if (tool === 'get_thread') return { payload: { id: 't1', messages: [m1, m2].map(({ id, subject, sender }) => ({ id, subject, sender })) } };
+        return { payload: input.messageId === 'a1' ? m1 : m2 };
+      },
+    };
+    const r = await fetchRakutenFromGmail(mcp, new Date('2026-09-01'), new Set());
+    expect(r.drafts.map((d) => d.merchant).sort()).toEqual(['古い店', '新しい店']);
+    expect(calls).toContain('get_thread');
+  });
+});

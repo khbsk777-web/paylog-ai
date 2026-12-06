@@ -132,11 +132,26 @@ export async function fetchRakutenFromGmail(
   // 1) 検索（ページをめくって集める）：楽天ペイのメール ＋ iPhoneからの PayPay 通知中継メール
   const refs: (MailRef & { relay?: boolean })[] = [];
   let more = false;
+  const add = (list: MailRef[], relay: boolean) => {
+    for (const r of list) if (!seen.has(r.id) && !refs.some((x) => x.id === r.id)) refs.push({ ...r, relay });
+  };
   const collect = async (query: string, pick: (payload: any) => MailRef[], relay: boolean) => {
     let pageToken: string | undefined;
     for (let page = 0; page < 10; page++) {
       const payload = await call('search_threads', { query, pageSize: 50, view: 'THREAD_VIEW_MINIMAL', ...(pageToken ? { pageToken } : {}) });
-      for (const r of pick(payload)) if (!seen.has(r.id) && !refs.some((x) => x.id === r.id)) refs.push({ ...r, relay });
+      add(pick(payload), relay);
+      // 同じ件名のメールはGmailで1つのスレッドにまとまり、検索結果には一部（新しい方）しか載らない。
+      // スレッドを開いて、中のメールを全部集める（取りこぼし防止）
+      const threadIds: string[] = (Array.isArray(payload?.threads) ? payload.threads : [])
+        .map((th: any) => (typeof th?.id === 'string' ? th.id : ''))
+        .filter(Boolean);
+      for (let i = 0; i < threadIds.length; i += PARALLEL) {
+        const chunk = threadIds.slice(i, i + PARALLEL);
+        const full = await Promise.all(
+          chunk.map((threadId) => call('get_thread', { threadId, messageFormat: 'MINIMAL' }).catch(() => null)),
+        );
+        for (const th of full) if (th && Array.isArray(th.messages)) add(pick({ threads: [th] }), relay);
+      }
       pageToken = typeof payload?.nextPageToken === 'string' && payload.nextPageToken ? payload.nextPageToken : undefined;
       if (!pageToken || refs.length >= MAX_PER_RUN) {
         more = more || !!pageToken;
@@ -191,6 +206,9 @@ export interface SyncSummary {
  * 取り込みを1回実行する。
  * firstDays：初回（まだ一度も取り込んでいない時）に何日前までさかのぼるか
  */
+/** Gmailの読み方の版（2：スレッドを開いて全部のメールを読む） */
+export const SCAN_VERSION = 2;
+
 export async function runGmailSync(
   store: ArtifactStore,
   existing: Transaction[],
@@ -200,7 +218,10 @@ export async function runGmailSync(
   if (!mcp) throw new GmailSyncError('not_allowed', 'この画面ではGmailを使えません（claude.ai 上で開いてください）。');
   const prefs = await store.getPrefs();
   const startedAt = new Date();
-  const since = prefs.gmailLastSync ? new Date(prefs.gmailLastSync) : new Date(Date.now() - (opts.firstDays ?? 90) * 86400e3);
+  // 方式を直した版（スレッドの中のメールも読む）にまだなっていなければ、過去90日を一度だけ読み直す
+  const rescan = (prefs.gmailScanVersion ?? 1) < SCAN_VERSION;
+  const since =
+    prefs.gmailLastSync && !rescan ? new Date(prefs.gmailLastSync) : new Date(Date.now() - (opts.firstDays ?? 90) * 86400e3);
 
   const res = await fetchRakutenFromGmail(mcp, since, new Set(prefs.gmailSeen), opts.onProgress);
   let inserted = 0;
@@ -214,6 +235,7 @@ export async function runGmailSync(
     // 読み残しがあるときは、次回も同じ日から続ける
     gmailLastSync: res.more ? prefs.gmailLastSync : startedAt.toISOString(),
     gmailSeen: [...prefs.gmailSeen, ...res.readIds],
+    ...(res.more ? {} : { gmailScanVersion: SCAN_VERSION }),
   });
   return { inserted, checked: res.readIds.length, unreadable: res.unreadable, more: res.more };
 }

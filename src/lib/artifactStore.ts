@@ -21,6 +21,8 @@ export interface Prefs {
   gmailLastSync?: string;
   /** 読み終えたメールのID（同じメールを何度も読みに行かないため。最新1000件） */
   gmailSeen: string[];
+  /** 取り込み方式の版。2未満なら、スレッドの取りこぼしを拾うため過去90日を一度だけ読み直す */
+  gmailScanVersion?: number;
 }
 
 export interface ArtifactStore extends DataStore {
@@ -100,6 +102,7 @@ export function artifactStore(db: any, uid: string): ArtifactStore {
       gmailSync: p?.gmailSync === true,
       gmailLastSync: typeof p?.gmailLastSync === 'string' ? p.gmailLastSync : undefined,
       gmailSeen: Array.isArray(p?.gmailSeen) ? (p.gmailSeen as unknown[]).filter((x): x is string => typeof x === 'string') : [],
+      gmailScanVersion: typeof p?.gmailScanVersion === 'number' ? p.gmailScanVersion : undefined,
     };
   }
 
@@ -193,6 +196,7 @@ export function artifactStore(db: any, uid: string): ArtifactStore {
           gmailSync: next.gmailSync,
           gmailLastSync: next.gmailLastSync ?? null,
           gmailSeen: next.gmailSeen.slice(-1000),
+          gmailScanVersion: next.gmailScanVersion ?? null,
         });
       }),
   };
