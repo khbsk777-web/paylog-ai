@@ -157,6 +157,16 @@ export default function Import() {
         </Card>
       )}
 
+      {mode === 'claude' && (
+        <Card>
+          <T weight="600">アプリの履歴のスクショから読み取る</T>
+          <T size={13} color={t.sub} style={{ marginTop: 8, lineHeight: 20 }}>
+            楽天ペイ・PayPayアプリの「履歴」画面のスクショを選ぶだけで、AIが支払いを読み取って集計します。メールや通知で記録できなかった分の追加に便利です。
+          </T>
+          <Button title="スクショから読み取る" onPress={() => router.push('/screenshot-import' as never)} />
+        </Card>
+      )}
+
       {(mode === 'claude' || mode === 'cloud') && (
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>

@@ -69,3 +69,20 @@ export async function saveFile(filename: string, data: string): Promise<'saved' 
     return e?.code === 'declined' ? 'declined' : 'unavailable';
   }
 }
+
+/** 画像つきでClaudeに質問して、JSONで答えてもらう（画像の読み取りが許可されていなければ AiError） */
+export async function askClaudeJsonWithImages<T>(prompt: string, images: Blob[]): Promise<T> {
+  const sample = await useCapability<any>('sample');
+  if (!sample) throw new AiError('unavailable', 'この画面ではAIを使えません');
+  try {
+    const limits = typeof sample.limits === 'function' ? await sample.limits() : null;
+    if (!limits?.images) throw new AiError('unavailable', 'この画面では画像の読み取りを使えません');
+    return (await sample.json(prompt, { images })) as T;
+  } catch (e: any) {
+    if (e instanceof AiError) throw e;
+    const code = e?.code as string | undefined;
+    if (code && HIDE.has(code)) throw new AiError('denied', 'AIの利用が許可されていません');
+    if (code === 'rate_limited') throw new AiError('busy', 'AIが混み合っています。少し時間をおいてください');
+    throw new AiError('failed', '画像を読み取れませんでした。もう一度お試しください');
+  }
+}

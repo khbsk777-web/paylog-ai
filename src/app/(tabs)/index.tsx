@@ -130,6 +130,11 @@ export default function Home() {
                 この月の利用なし（最後：{Number(s.last[sv].slice(5, 7))}月{Number(s.last[sv].slice(8, 10))}日）
               </T>
             )}
+            {mode === 'claude' && (
+              <T size={12} weight="600" color={t.gold} style={{ marginTop: 6 }} onPress={() => router.push('/screenshot-import' as never)}>
+                履歴のスクショから読み取る ›
+              </T>
+            )}
             <View style={{ marginTop: 8, gap: 2 }}>
               <T size={11} color={t.sub}>直近3か月　{yen(s.recent[sv] ?? 0)}</T>
               <T size={11} color={t.sub}>これまで　{yen(s.all[sv] ?? 0)}</T>

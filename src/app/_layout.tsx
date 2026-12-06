@@ -38,6 +38,7 @@ function Root() {
         <Stack.Screen name="tx/[id]" options={{ title: '取引の詳細' }} />
         <Stack.Screen name="rakuten-setup" options={{ title: '楽天ペイの自動取り込み' }} />
         <Stack.Screen name="gmail-script" options={{ title: 'Gmailから自動取り込み' }} />
+        <Stack.Screen name="screenshot-import" options={{ title: '履歴のスクショから読み取り' }} />
         <Stack.Screen name="privacy" options={{ title: 'プライバシーポリシー' }} />
       </Stack>
     </>
